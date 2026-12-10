@@ -663,3 +663,145 @@ html.lb-open{ overflow:hidden; }
   .cw-stage{ grid-template-columns:minmax(0,1fr); }
   .cw-foot{ flex-direction:column; align-items:flex-start; }
 }
+
+/* ================= live watch in the footer ================= */
+/* the dial hangs off the left so the text keeps the footer's shared baseline */
+.foot-clock{ position:relative; padding-left:36px; }
+.foot-clock .dial{ position:absolute; left:0; top:50%; width:26px; height:26px; margin-top:-13px; display:block; }
+.foot-time{ color:var(--ink); font-variant-numeric:tabular-nums; }
+
+/* ================= CAD cursor (fine pointers only; added by cad.js) ================= */
+html.cad-on, html.cad-on body{ cursor:none; }
+html.cad-on :is(button, [role="button"], summary, select){ cursor:pointer; }
+html.cad-on :is(input, textarea){ cursor:text; }
+html.cad-on dialog{ cursor:default; }
+.cad{
+  position:fixed; inset:0; z-index:60;
+  pointer-events:none;
+  transition:opacity .18s ease;
+}
+.cad.is-off, .cad.is-out{ opacity:0; }
+html.lb-open .cad{ display:none; }
+/* drawn in white and inverted against whatever is underneath, so the lines
+   read on the white page and on a black watch alike */
+.cad-lines{ position:absolute; inset:0; mix-blend-mode:difference; opacity:.32; }
+.cad-lines i{ position:absolute; left:0; top:0; display:block; background:#fff; will-change:transform; }
+.cad-h{ width:100%; height:1px; }
+.cad-v{ height:100%; width:1px; }
+.cad-lines .cad-box{ width:13px; height:13px; background:none; box-shadow:inset 0 0 0 1px #fff; }
+.cad-xy{
+  position:absolute; left:0; top:0;
+  font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; line-height:1;
+  color:var(--ink-2); white-space:pre;
+  background:color-mix(in srgb, var(--page) 86%, transparent);
+  padding:5px 7px; border:1px solid var(--line);
+  will-change:transform;
+}
+
+/* ================= Project Glide tee-off ================= */
+.tile-soon[data-tee]{ cursor:pointer; }
+.tile-soon[data-tee]:focus-visible{ outline:1px solid var(--ink); outline-offset:8px; }
+.tag.tag-tee{ border-style:dashed; }
+.tile-soon[data-tee]:hover .tag-tee{ border-color:var(--ink); color:var(--ink); }
+
+.tee{
+  position:fixed; inset:0; z-index:70; pointer-events:none;
+  transition:opacity .5s ease;
+}
+.tee.is-gone{ opacity:0; }
+.tee svg{ position:absolute; inset:0; overflow:visible; }
+.tee-halo{ fill:none; stroke:#fff; stroke-width:7; stroke-linecap:round; stroke-linejoin:round; opacity:.85; }
+.tee-trace{
+  fill:none; stroke:var(--ink); stroke-width:2.2;
+  stroke-linecap:round; stroke-linejoin:round; opacity:.78;
+}
+.tee-ball{ fill:#fff; stroke:var(--ink); stroke-width:1.2; }
+.tee-shadow{ fill:rgba(18,18,18,.16); }
+.tee-card{
+  position:absolute; left:0; top:0;
+  display:flex; flex-direction:column; align-items:center; gap:7px;
+  opacity:0; transform:translateY(6px);
+  transition:opacity .35s cubic-bezier(.2,.7,.3,1), transform .35s cubic-bezier(.2,.7,.3,1);
+}
+.tee-card.is-on{ opacity:1; transform:none; }
+.tee-carry{
+  font-family:var(--mono); font-size:12px; letter-spacing:0.14em; text-transform:uppercase;
+  background:var(--ink); color:var(--page);
+  padding:7px 13px; border-radius:999px; white-space:nowrap;
+}
+.tee-note{
+  font-family:var(--mono); font-size:11px; letter-spacing:0.04em; color:var(--ink-2);
+  background:var(--page); border:1px solid var(--line);
+  padding:4px 9px; border-radius:4px; white-space:nowrap;
+}
+.tee-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+
+/* ================= spin the watch (home) ================= */
+.spin-stage{
+  position:relative;
+  aspect-ratio:16/9; max-height:82vh; width:100%;
+  background:var(--page); overflow:hidden;
+}
+.spin-poster{
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:contain; padding:clamp(12px,2.5vw,36px);
+  transition:opacity .7s cubic-bezier(.2,.7,.3,1);
+}
+.spin.is-loading .spin-poster{ opacity:.45; }
+.spin.is-live .spin-poster{ opacity:0; pointer-events:none; }
+.spin .xv-spin{ pointer-events:none; }
+.spin.is-live .xv-spin{ pointer-events:auto; cursor:grab; touch-action:pan-y; }
+.spin.is-live .xv-spin.is-dragging{ cursor:grabbing; }
+.xv-spin:focus-visible{ outline:1px solid var(--ink); outline-offset:-1px; }
+
+.spin-ui{
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px;
+  margin-top:clamp(14px,2vh,22px); border-top:1px solid var(--line); padding-top:18px;
+}
+.spin-go, .spin-explode, .trig-btn{
+  font-family:var(--mono); font-size:12px; letter-spacing:0.1em; text-transform:uppercase;
+  border:1px solid var(--ink); border-radius:999px;
+  padding:12px 20px; margin:0;
+  background:var(--ink); color:var(--page);
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:background .2s ease, color .2s ease, opacity .2s ease;
+}
+.spin-go:hover, .trig-btn:hover{ opacity:.86; }
+.spin-go:focus-visible, .spin-explode:focus-visible, .trig-btn:focus-visible{
+  outline:1px solid var(--ink); outline-offset:4px;
+}
+.spin-size{ opacity:.55; margin-left:8px; }
+.spin-go:disabled{ cursor:default; opacity:.7; }
+.spin-explode{ background:none; color:var(--ink); }
+.spin-explode:hover{ background:var(--ink); color:var(--page); }
+.spin-explode[hidden]{ display:none; }
+.spin-hint{ display:none; margin:0; }
+.spin.is-live .spin-go{ display:none; }
+.spin.is-live .spin-hint{ display:block; }
+.spin.is-failed .spin-go{ background:none; color:var(--ink-3); border-color:var(--line); }
+@media (max-width: 760px){
+  .spin-stage{ aspect-ratio:4/5; }
+}
+
+/* ================= pull the trigger (wrench) ================= */
+.trig-stage{ display:flex; justify-content:center; background:var(--page); }
+.trig-img{ width:min(100%, 540px); height:auto; }
+.trig-img.is-shaking{ animation:trig-shake .084s linear infinite; }
+@keyframes trig-shake{
+  0%  { transform:translate(0,0) rotate(0); }
+  25% { transform:translate(-1.6px,.9px) rotate(-.45deg); }
+  50% { transform:translate(1.2px,-1.1px) rotate(.3deg); }
+  75% { transform:translate(-.8px,-.5px) rotate(-.2deg); }
+  100%{ transform:translate(0,0) rotate(0); }
+}
+.trig-ui{
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px 20px;
+  margin-top:clamp(14px,2vh,22px);
+}
+.trig-btn{
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  touch-action:manipulation;
+  padding:15px 26px;
+}
+.trig.is-firing .trig-btn{ background:var(--page); color:var(--ink); }
+.trig-note{ margin:0; }
