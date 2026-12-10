@@ -279,6 +279,63 @@
       }
       return out;
     }
+    // the value below which fraction f of the pixels fall
+    function pctl(L, n, f) {
+      var hs = new Uint32Array(256), i, c = 0;
+      for (i = 0; i < n; i++) hs[Math.max(0, Math.min(255, (L[i] * 255) | 0))]++;
+      for (i = 0; i < 256; i++) { c += hs[i]; if (c >= n * f) return i / 255; }
+      return 1;
+    }
+    // line art: nearly all paper, and nothing dark survives a few pixels of
+    // erosion (every mark is a thin stroke, not a filled shape). Renders,
+    // photos and ghosted CAD all fail one test or the other.
+    function isLineArt(L, w, h, paper) {
+      var n = w * h, i, pap = 0, dk = 0, surv = 0, x, y;
+      for (i = 0; i < n; i++) { if (L[i] > paper - 0.08) pap++; if (L[i] < paper - 0.3) dk++; }
+      if (pap < n * 0.9 || dk < n * 0.002) return false;
+      var R = Math.max(1, Math.round(3 * Math.max(w, h) / 1200)), W1 = w + 1;
+      var I = new Uint32Array(W1 * (h + 1)), rs;
+      for (y = 0; y < h; y++) {
+        rs = 0;
+        for (x = 0; x < w; x++) {
+          rs += L[y * w + x] < paper - 0.3 ? 1 : 0;
+          I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + rs;
+        }
+      }
+      var full = (2 * R + 1) * (2 * R + 1);
+      for (y = R; y < h - R; y++) for (x = R; x < w - R; x++) {
+        if (L[y * w + x] >= paper - 0.3) continue;
+        if (I[(y + R + 1) * W1 + x + R + 1] - I[(y - R) * W1 + x + R + 1] -
+            I[(y + R + 1) * W1 + x - R] + I[(y - R) * W1 + x - R] === full) surv++;
+      }
+      return surv < dk * 0.15;
+    }
+    // drop every connected mark (8-neighbour) that never reaches `strong`
+    // or covers fewer than `minArea` pixels
+    function keepConnected(A, w, h, strong, minArea) {
+      var n = w * h, seen = new Uint8Array(n), stack = new Int32Array(n), comp = new Int32Array(n);
+      for (var s = 0; s < n; s++) {
+        if (seen[s] || A[s] <= 0) continue;
+        var sp = 0, cn = 0, hit = false;
+        stack[sp++] = s; seen[s] = 1;
+        while (sp) {
+          var p = stack[--sp], px = p % w, py = (p - px) / w;
+          comp[cn++] = p;
+          if (A[p] >= strong) hit = true;
+          for (var dy = -1; dy <= 1; dy++) {
+            var qy = py + dy;
+            if (qy < 0 || qy >= h) continue;
+            for (var dx = -1; dx <= 1; dx++) {
+              var qx = px + dx;
+              if (qx < 0 || qx >= w) continue;
+              var q = qy * w + qx;
+              if (!seen[q] && A[q] > 0) { seen[q] = 1; stack[sp++] = q; }
+            }
+          }
+        }
+        if (!hit || cn < minArea) for (var k = 0; k < cn; k++) A[comp[k]] = 0;
+      }
+    }
     self.onmessage = function (e) {
       var m = e.data, w = m.w, h = m.h, n = w * h, px = new Uint8ClampedArray(m.buf), i, j;
       var L = new Float32Array(n);
@@ -291,24 +348,57 @@
         var chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
         L[i] = (lum * 0.7 + (1 - chroma) * 0.3) * al + (1 - al);
       }
-      var g1 = blur(L, w, h, m.sigma), g2 = blur(L, w, h, m.sigma * 1.6);
-      var D = new Float32Array(n), hist = new Uint32Array(256), pos = 0;
-      for (i = 0; i < n; i++) {
-        var d = g2[i] - g1[i];
-        D[i] = d;
-        if (d > 0.004) { hist[Math.min(255, (d * 1024) | 0)]++; pos++; }
+      var A, paper = pctl(L, n, 0.9), sketch = isLineArt(L, w, h, paper);
+      // smallest mark worth keeping: about 4 square CSS pixels of line, so a
+      // stray speck goes but the dot of an i or a small numeral stays
+      var minArea = Math.max(4, Math.round(4 * m.px * m.px));
+      if (sketch) {
+        // a pencil sketch is already a line drawing, so keep Jack's own
+        // strokes: how dark the pencil is becomes how solid the ink is.
+        // Outlines come out bold and construction lines lighter, as drawn.
+        A = new Float32Array(n);
+        var pd = Math.max(paper, 0.2);
+        for (i = 0; i < n; i++) {
+          var dk = (paper - L[i]) / pd, a = (dk - 0.07) / 0.36;
+          A[i] = a <= 0 ? 0 : a >= 1 ? 1 : Math.pow(a, 0.7);
+        }
+        keepConnected(A, w, h, 0.5, minArea);
+      } else {
+        var g1 = blur(L, w, h, m.sigma), g2 = blur(L, w, h, m.sigma * 1.6);
+        var D = new Float32Array(n), hist = new Uint32Array(256), pos = 0;
+        for (i = 0; i < n; i++) {
+          var d = g2[i] - g1[i];
+          D[i] = d;
+          if (d > 0.004) { hist[Math.min(255, (d * 1024) | 0)]++; pos++; }
+        }
+        // thresholds follow the image's own contrast, so a soft render and a
+        // hard-edged one both come out with a comparable weight of line
+        var want = pos * 0.04, acc = 0, p96 = 0.06;
+        for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= want) { p96 = i / 1024; break; } }
+        var t1 = Math.min(0.09, Math.max(0.016, p96 * 0.48)), t0 = t1 * 0.32;
+        A = new Float32Array(n);
+        for (i = 0; i < n; i++) {
+          var v = D[i];
+          A[i] = v <= t0 ? 0 : v >= t1 ? 1 : (v - t0) / (t1 - t0);
+        }
+        // hysteresis: a faint stretch of edge stays only where it runs on from
+        // a strong one, so outlines stay unbroken while texture, JPEG noise and
+        // stray specks drop out instead of reading as grain
+        keepConnected(A, w, h, 0.999, minArea);
+        // what is left is real line work: draw it solid rather than half-tone
+        for (i = 0; i < n; i++) if (A[i] > 0) { var u = (A[i] - 0.3) / 0.5; u = u <= 0 ? 0 : u >= 1 ? 1 : u; A[i] = u * u * (3 - 2 * u); }
       }
-      // thresholds follow the image's own contrast, so a faint pencil sketch
-      // and a hard-edged render both come out with a comparable weight of line
-      var want = pos * 0.04, acc = 0, p96 = 0.06;
-      for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= want) { p96 = i / 1024; break; } }
-      var t1 = Math.min(0.09, Math.max(0.016, p96 * 0.48)), t0 = t1 * 0.32;
-      var A = new Float32Array(n);
-      for (i = 0; i < n; i++) {
-        var v = D[i];
-        A[i] = v <= t0 ? 0 : v >= t1 ? 1 : (v - t0) / (t1 - t0);
+      // a touch more weight on high-density screens, where a single trace
+      // pixel is only half a CSS pixel wide
+      if (!sketch && m.px >= 1.5) {
+        var Bw = new Float32Array(n), x2, y2;
+        for (y2 = 1; y2 < h - 1; y2++) for (x2 = 1; x2 < w - 1; x2++) {
+          i = y2 * w + x2;
+          Bw[i] = Math.max(A[i], 0.85 * Math.max(A[i - 1], A[i + 1], A[i - w], A[i + w]));
+        }
+        A = Bw;
       }
-      if (m.thick) {
+      if (m.thick && !sketch) {
         var B = new Float32Array(n), x, y;
         for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
           i = y * w + x;
@@ -317,28 +407,7 @@
         }
         A = B;
       }
-      // lone specks -- paper grain, sensor noise -- have almost no other line
-      // near them; a real stroke always does. Count line pixels in a 9 x 9
-      // window with an integral image and drop the ones that are on their own.
-      var W1 = w + 1, I = new Uint32Array(W1 * (h + 1)), xx, yy, rs;
-      for (yy = 0; yy < h; yy++) {
-        rs = 0;
-        for (xx = 0; xx < w; xx++) {
-          rs += A[yy * w + xx] > 0.5 ? 1 : 0;
-          I[(yy + 1) * W1 + xx + 1] = I[yy * W1 + xx + 1] + rs;
-        }
-      }
-      var RR = 4, need = m.thick ? 12 : 6;
-      for (yy = 0; yy < h; yy++) {
-        var ya = Math.max(0, yy - RR), yb = Math.min(h, yy + RR + 1);
-        for (xx = 0; xx < w; xx++) {
-          i = yy * w + xx;
-          if (A[i] <= 0) continue;
-          var xa = Math.max(0, xx - RR), xb = Math.min(w, xx + RR + 1);
-          var cnt = I[yb * W1 + xb] - I[ya * W1 + xb] - I[yb * W1 + xa] + I[ya * W1 + xa];
-          if (cnt < need) A[i] = 0;
-        }
-      }
+      var xx, yy;
       // where the line work is; the balloon sits off its upper-left corner and
       // its leader lands on the first solid stroke a little way in -- on the
       // part itself, without crossing the drawing to get there
@@ -492,10 +561,11 @@
         var data = wctx.getImageData(0, 0, pw, ph);
         var id = ++seq;
         pending[id] = { rec: rec, key: key };
-        // line weight: about 1 CSS pixel, whatever the screen density -- the
-        // blur grows with the trace resolution, a little slower than it
-        w.postMessage({ id: id, w: pw, h: ph, buf: data.data.buffer, sigma: 0.85 * Math.max(1, k * sc * 0.72),
-          thick: false, ink: [243, 246, 252] }, [data.data.buffer]);
+        // line weight: a firm 1.5 CSS pixels or so, whatever the screen
+        // density -- the blur grows with the trace resolution. The wider blur
+        // also smooths away surface texture before it can turn into grain.
+        w.postMessage({ id: id, w: pw, h: ph, buf: data.data.buffer, sigma: Math.max(0.9, 0.65 * k * sc),
+          px: k * sc, thick: false, ink: [243, 246, 252] }, [data.data.buffer]);
       } catch (e) { busy = null; setTimeout(pump, 0); }
     };
     src.onerror = function () { busy = null; setTimeout(pump, 0); };

@@ -682,13 +682,13 @@ html.cad-on dialog{ cursor:default; }
 }
 .cad.is-off, .cad.is-out{ opacity:0; }
 html.lb-open .cad{ display:none; }
-/* drawn in white and inverted against whatever is underneath, so the lines
-   read on the white page and on a black watch alike */
-.cad-lines{ position:absolute; inset:0; mix-blend-mode:difference; opacity:.32; }
-.cad-lines i{ position:absolute; left:0; top:0; display:block; background:#fff; will-change:transform; }
-.cad-h{ width:100%; height:1px; }
-.cad-v{ height:100%; width:1px; }
-.cad-lines .cad-box{ width:13px; height:13px; background:none; box-shadow:inset 0 0 0 1px #fff; }
+/* solid ink hairlines. A thin white edge on each line disappears into the
+   white page but keeps the crosshair readable over a dark render. */
+.cad-lines{ position:absolute; inset:0; opacity:.78; }
+.cad-lines i{ position:absolute; left:0; top:0; display:block; background:var(--ink); will-change:transform; }
+.cad-h{ width:100%; height:1px; box-shadow:0 1px 0 rgba(255,255,255,.55), 0 -1px 0 rgba(255,255,255,.55); }
+.cad-v{ height:100%; width:1px; box-shadow:1px 0 0 rgba(255,255,255,.55), -1px 0 0 rgba(255,255,255,.55); }
+.cad-lines .cad-box{ width:13px; height:13px; background:none; box-shadow:inset 0 0 0 1px var(--ink), 0 0 0 1px rgba(255,255,255,.55); }
 .cad-xy{
   position:absolute; left:0; top:0;
   font-family:var(--mono); font-size:10.5px; letter-spacing:0.06em; line-height:1;
@@ -1046,8 +1046,8 @@ html.bp .lb{
   color-scheme:light;
 }
 html.bp .lb::backdrop{ background:#fff; }
-html.bp .cad-lines{ mix-blend-mode:normal; opacity:.5; }
-html.bp .cad-lines i{ background:var(--ink); }
+html.bp .cad-lines{ opacity:.5; }
+html.bp .cad-lines i{ background:var(--ink); box-shadow:none; }
 html.bp .cad-lines .cad-box{ background:none; box-shadow:inset 0 0 0 1px var(--ink); }
 html.bp .tee-ball{ fill:var(--page); }
 html.bp .tee-halo{ stroke:var(--page); }
