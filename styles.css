@@ -237,6 +237,14 @@ figure{ margin:0; }
 /* three across, then straight to one column; a 2-up step would strand the third tile */
 .tiles-3{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
 @media (max-width: 760px){ .tiles-3{ grid-template-columns:1fr; } }
+/* four across, then 2 x 2 on tablets (an even count leaves nothing stranded), then one column */
+.tiles-4{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
+@media (max-width: 1100px){ .tiles-4{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width: 760px){ .tiles-4{ grid-template-columns:1fr; } }
+/* a project that isn't published yet: same tile, but not a link and no hover zoom */
+.tile-soon{ cursor:default; }
+.tile.tile-soon:hover .tile-media img{ transform:none; }
+.tag.tag-soon{ background:var(--ink); border-color:var(--ink); color:var(--page); }
 .tile{ display:block; }
 /* White, not a grey plate. Most of the render JPGs have a white background
    baked in, so a tinted plate behind them shows as a hard white rectangle
