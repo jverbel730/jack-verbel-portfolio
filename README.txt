@@ -10,8 +10,12 @@ Upload the CONTENTS of this folder to the repo root (not the folder itself).
   contact.html    contact details
   styles.css      the whole design system
   site.js         nav hairline + scroll reveals
+  viewer.js       full-screen image viewer on the case studies
+  colourways.js   A–D colourway switcher on the watch page
+  explode.js      interactive 3D exploded view of the watch
   vercel.json     clean URLs (/watch instead of /watch.html)
   assets/         every image and the assembly video
+                  (og-*.jpg are the 1200x630 link-preview images)
 
 The pages are GENERATED. Do not hand-edit the HTML — edit build.py in the
 project root and re-run `python3 build.py`, or the next build will overwrite
