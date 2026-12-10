@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* blueprint mode: set before first paint so a page never flashes white */(function(d){d.classList.add('js');try{var q=location.search.match(/[?&]blueprint=([01])/);if(q)localStorage.setItem('jv-bp',q[1]);if(localStorage.getItem('jv-bp')==='1')d.classList.add('bp')}catch(e){}})(document.documentElement);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Impact Wrench &mdash; Jack Verbel</title>
 <meta name="description" content="A pneumatic impact wrench with the full exterior designed from scratch: shop research, foam models, CAD and final renders.">
@@ -26,7 +27,7 @@
 <body>
 <header class="nav">
   <a class="nav-name" href="/">Jack Verbel</a>
-  <nav class="nav-links" aria-label="Primary"><a href="/">Work</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+  <nav class="nav-links" aria-label="Primary"><a href="/">Work</a><a href="/about">About</a><a href="/contact">Contact</a><button class="bp-toggle" type="button" aria-pressed="false" aria-label="Blueprint mode" title="Blueprint mode: see the site as a drawing set"><span class="bp-switch" aria-hidden="true"><i></i></span><span class="bp-label">Blueprint</span></button></nav>
 </header>
 <main>
 <section class="case-head">
@@ -101,6 +102,7 @@
   <span data-clock>Middletown, New Jersey</span>
 </footer>
 <script src="/site.js" defer></script>
+<script src="/blueprint.js" defer></script>
 <script src="/clock.js" defer></script>
 <script src="/cad.js" defer></script>
 <script src="/trigger.js" defer></script>

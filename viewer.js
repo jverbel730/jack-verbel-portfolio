@@ -63,10 +63,14 @@
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
+  // in blueprint mode the page shows a traced line drawing; the viewer
+  // always opens the real file, which blueprint.js keeps in data-real
+  function realSrc(im) { return im.dataset.real || im.currentSrc || im.src; }
+
   function preload(i) {
     if (i < 0 || i >= items.length) return;
     var p = new Image();
-    p.src = items[i].currentSrc || items[i].src;
+    p.src = realSrc(items[i]);
   }
 
   function show(i) {
@@ -75,7 +79,7 @@
     unzoom();
     img.style.transform = '';
     img.classList.remove('is-in');
-    img.src = src.currentSrc || src.src;
+    img.src = realSrc(src);
     img.alt = src.getAttribute('alt') || '';
     count.textContent = pad(index + 1) + ' / ' + pad(items.length);
     cap.textContent = captionFor(src);

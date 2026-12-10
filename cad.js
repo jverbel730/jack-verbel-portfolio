@@ -14,7 +14,7 @@
 
   var MM = 25.4 / 96;                     // CSS pixels are defined at 96 per inch
   var ACTIVE = 'a, button, input, textarea, select, summary, label, [role="button"], ' +
-               '[tabindex], .zoomable, .xv-spin, dialog, [data-cad-off]';
+               '[tabindex], .zoomable, .xv-spin, dialog, [data-cad-off], img.bp-traced';
 
   var root = document.createElement('div');
   root.className = 'cad is-out';
@@ -39,7 +39,9 @@
     h.style.transform = 'translate3d(0,' + y + 'px,0)';
     v.style.transform = 'translate3d(' + x + 'px,0,0)';
     box.style.transform = 'translate3d(' + (x - 6) + 'px,' + (y - 6) + 'px,0)';
-    xy.textContent = 'X ' + fmt((x + window.scrollX) * MM) + '   Y ' + fmt((y + window.scrollY) * MM) + ' mm';
+    var bp = window.JVBlueprint && window.JVBlueprint.on() ? window.JVBlueprint.zoneAt(x, y) : '';
+    xy.textContent = (bp ? 'ZONE ' + bp + '   ' : '') +
+      'X ' + fmt((x + window.scrollX) * MM) + '   Y ' + fmt((y + window.scrollY) * MM) + ' mm';
     // keep the readout on screen: flip it to the other side near the edges
     var w = xy.offsetWidth, ht = xy.offsetHeight;
     var lx = x + 16 + w > window.innerWidth - 8 ? x - 16 - w : x + 16;

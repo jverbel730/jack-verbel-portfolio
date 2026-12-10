@@ -805,3 +805,255 @@ html.lb-open .cad{ display:none; }
 }
 .trig.is-firing .trig-btn{ background:var(--page); color:var(--ink); }
 .trig-note{ margin:0; }
+
+/* =====================================================================
+   BLUEPRINT MODE  (blueprint.js)
+   The whole site re-themes through the same custom properties everything
+   else already uses, so most of this is just a new palette. Text contrast on
+   the paper: ink 9.4:1, ink-2 6.6:1, ink-3 5.1:1.
+   ===================================================================== */
+
+/* the switch lives in the nav on every page */
+.bp-toggle{
+  display:inline-flex; align-items:center; gap:9px;
+  font-family:var(--mono); font-size:12px; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--ink-2); background:none; border:0; padding:4px 0; margin:0;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  visibility:hidden;                 /* shown once JS is known to be running */
+}
+html.js .bp-toggle{ visibility:visible; }
+.bp-toggle:hover{ color:var(--ink); }
+.bp-toggle:focus-visible{ outline:1px solid var(--ink); outline-offset:5px; }
+.bp-switch{
+  position:relative; flex:none;
+  width:28px; height:16px; border-radius:999px;
+  box-shadow:inset 0 0 0 1px currentColor;
+  transition:background .3s ease;
+}
+.bp-switch i{
+  position:absolute; top:4px; left:4px; width:8px; height:8px; border-radius:50%;
+  background:currentColor;
+  transition:transform .35s cubic-bezier(.2,.7,.3,1);
+}
+.bp-toggle[aria-pressed="true"]{ color:var(--ink); }
+.bp-toggle[aria-pressed="true"] .bp-switch i{ transform:translateX(12px); }
+@media (max-width: 620px){
+  .bp-toggle .bp-label{ display:none; }
+  .nav-links{ gap:14px; }
+}
+
+/* the view transition does the reveal itself; keep the default fade out of it */
+::view-transition-old(root), ::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
+
+html.bp{
+  --page:  #12407e;
+  --plate: #164890;
+  --ink:   #f3f6fc;
+  --ink-2: #c3d1ea;
+  --ink-3: #a3b8dd;
+  --line:  #3e64a0;
+  --bp-grid:  rgba(236,243,255,.075);
+  --bp-grid2: rgba(236,243,255,.034);
+  --bp-in: 26px;
+  --gut: clamp(34px, 5vw, 88px);
+  color-scheme:dark;
+}
+@media (max-width: 620px){ html.bp{ --bp-in:17px; --gut:28px; } }
+
+html.bp body{
+  background-color:var(--page);
+  background-image:
+    linear-gradient(var(--bp-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bp-grid) 1px, transparent 1px),
+    linear-gradient(var(--bp-grid2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bp-grid2) 1px, transparent 1px);
+  background-size:100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  background-position:-1px -1px;
+}
+
+/* surfaces that were white to sit behind white-backed renders become clear,
+   so the grid runs on underneath the drawings */
+html.bp :is(.tile-media, .spin-stage, .trig-stage, .xv-stage, .xv-track, .cw-stage){ background:transparent; }
+html.bp .band{ background:rgba(236,243,255,.035); }
+html.bp .nav{ top:var(--bp-in); background:color-mix(in srgb, var(--page) 90%, transparent); }
+html.bp .nav.is-stuck{ border-bottom-color:var(--line); }
+
+/* drafting lettering: everything headline-sized goes to the mono, in capitals */
+html.bp :is(.display, .h1, .h2, .h3, .tile-title, .intro-statement, .nav-name, .xv-name){
+  font-family:var(--mono); font-weight:400; text-transform:uppercase; letter-spacing:0.01em;
+}
+html.bp .h1{ font-size:clamp(30px, 6.2vw, 84px); line-height:1.02; }
+html.bp .display{ font-size:clamp(28px, 5.2vw, 66px); line-height:1.06; }
+html.bp .h2{ font-size:clamp(22px, 2.9vw, 36px); line-height:1.12; }
+html.bp .intro-statement{ font-size:clamp(22px, 3.3vw, 44px); line-height:1.22; max-width:24ch; }
+html.bp .tile-title{ font-size:clamp(18px, 1.7vw, 24px); }
+html.bp .nav-name{ font-size:14px; letter-spacing:0.06em; }
+html.bp .tag{ border-radius:0; border-color:var(--line); }
+html.bp .tag.tag-soon{ border-color:var(--ink); }
+html.bp .tag.tag-tee{ border-style:dashed; }
+
+/* the theme change cross-fades where the browser can't do the circular reveal */
+html.bp-anim:not(.bp-vt) body, html.bp-anim:not(.bp-vt) .nav{ transition:background-color .6s ease, color .6s ease; }
+
+/* ---- images ----
+   Before an image is traced it shows as a faint negative, which is also what
+   stays if tracing is unavailable: white backgrounds vanish into the paper and
+   the product shows through as a pale ghost. */
+html.bp main img:not(.bp-traced):not(.bp-keep),
+html.bp main video{
+  filter:grayscale(1) invert(1) contrast(1.15);
+  mix-blend-mode:screen;
+  opacity:.42;
+}
+html.bp.bp-notrace main img:not(.bp-keep){ opacity:.9; }
+html.bp main img.bp-traced{
+  filter:none; mix-blend-mode:normal; opacity:1;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+}
+html.bp main img.bp-peek{ background:#fff; }
+/* pinned prints: the colourway boards keep their colour, because colour is the point */
+html.bp main img.bp-keep{ box-shadow:0 0 0 1px var(--line), 0 0 0 7px rgba(236,243,255,.05); }
+
+/* plotted in, left to right, the first time each drawing appears on screen */
+html.bp img.bp-plot{ animation:bp-plot 1s cubic-bezier(.3,.55,.25,1) both; }
+@keyframes bp-plot{
+  from{ clip-path:inset(0 100% 0 0); }
+  to  { clip-path:inset(0 0 0 0); }
+}
+
+/* ---- sheet border ---- */
+.bp-frame{ position:fixed; left:0; top:0; z-index:56; pointer-events:none; display:none; overflow:visible; }
+html.bp .bp-frame{ display:block; }
+.bp-mat{ fill:var(--page); }
+.bp-ln{ fill:none; stroke:var(--ink-2); stroke-width:1; opacity:.7; }
+.bp-ln-heavy{ stroke:var(--ink); stroke-width:1.4; opacity:.95; }
+.bp-zone{
+  font-family:var(--mono); font-size:10px; letter-spacing:0.06em;
+  fill:var(--ink-3); text-anchor:middle; dominant-baseline:central;
+}
+@media (max-width: 620px){ .bp-zone{ font-size:8px; } }
+html.bp-anim .bp-ln{ stroke-dasharray:1 1; stroke-dashoffset:1; animation:bp-ink 1.15s cubic-bezier(.45,.05,.25,1) .1s forwards; }
+html.bp-anim .bp-zone{ animation:bp-fade .5s ease .8s both; }
+@keyframes bp-ink{ to{ stroke-dashoffset:0; } }
+@keyframes bp-fade{ from{ opacity:0; } }
+
+/* ---- balloons ---- */
+html.bp figure{ position:relative; }
+.bp-bal{ position:absolute; left:0; top:0; pointer-events:none; display:none; z-index:2; }
+html.bp .bp-bal.is-set{ display:block; }
+.bp-bal svg{ position:absolute; left:0; top:0; overflow:visible; }
+.bp-lead{ fill:none; stroke:var(--ink); stroke-width:1; }
+.bp-dot{ fill:var(--ink); }
+.bp-b{ fill:var(--page); stroke:var(--ink); stroke-width:1; }
+.bp-bal text{
+  font-family:var(--mono); font-size:11px; fill:var(--ink);
+  text-anchor:middle; dominant-baseline:central;
+}
+@media (max-width: 620px){ .bp-bal text{ font-size:9.5px; } }
+.bp-bal.bp-in .bp-lead{ stroke-dasharray:1 1; stroke-dashoffset:1; animation:bp-ink .6s ease .55s forwards; }
+.bp-bal.bp-in .bp-b, .bp-bal.bp-in text, .bp-bal.bp-in .bp-dot{ animation:bp-fade .4s ease .45s both; }
+.bp-ref{ display:none; }
+html.bp .bp-ref{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:18px; height:18px; margin-right:8px; vertical-align:1px;
+  border:1px solid var(--ink); border-radius:50%;
+  font-size:10px; letter-spacing:0; color:var(--ink);
+}
+
+/* ---- loupe and hint ---- */
+.bp-loupe{
+  position:fixed; left:0; top:0; z-index:58;
+  width:168px; height:168px; border-radius:50%;
+  background-color:#fff; background-repeat:no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(18,64,126,.45), 0 0 0 1.5px var(--ink), 0 0 0 6px rgba(243,246,252,.16), 0 18px 40px rgba(0,0,0,.4);
+  pointer-events:none; opacity:0; transition:opacity .18s ease;
+}
+.bp-loupe::before, .bp-loupe::after{
+  content:''; position:absolute; left:50%; top:50%; background:rgba(18,64,126,.6);
+}
+.bp-loupe::before{ width:14px; height:1px; margin:-.5px 0 0 -7px; }
+.bp-loupe::after{ width:1px; height:14px; margin:-7px 0 0 -.5px; }
+.bp-loupe.is-on{ opacity:1; }
+html:not(.bp) .bp-loupe{ display:none; }
+
+.bp-toast{
+  position:fixed; left:50%; bottom:calc(var(--bp-in, 26px) + 22px); z-index:57;
+  transform:translate(-50%, 8px); opacity:0; pointer-events:none;
+  font-family:var(--mono); font-size:11.5px; letter-spacing:0.06em; text-transform:uppercase;
+  color:var(--page); background:var(--ink); padding:9px 15px; white-space:nowrap;
+  transition:opacity .35s ease, transform .35s cubic-bezier(.2,.7,.3,1);
+}
+.bp-toast.is-on{ opacity:1; transform:translate(-50%, 0); }
+@media (max-width: 620px){ .bp-toast{ font-size:10px; } }
+
+/* ---- title block ---- */
+.bp-sheet{ display:none; padding-block:clamp(48px,8vh,96px) clamp(26px,4vh,44px); }
+html.bp .bp-sheet{ display:block; }
+.bp-sheet-in{
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,560px);
+  gap:clamp(22px,3vw,44px); align-items:end;
+}
+.bp-k{
+  display:block; font-family:var(--mono); font-size:9.5px; letter-spacing:0.14em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:5px;
+}
+.bp-v{ display:block; font-family:var(--mono); font-size:13px; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink); }
+.bp-side{ display:grid; gap:26px; align-content:end; }
+.bp-notes ol{
+  margin:0; padding-left:20px; font-family:var(--mono); font-size:11.5px; line-height:1.7;
+  letter-spacing:0.03em; text-transform:uppercase; color:var(--ink-2);
+}
+.bp-rev-rows{ border:1px solid var(--ink-2); font-family:var(--mono); font-size:11px; letter-spacing:0.03em; }
+.bp-rev{ display:grid; grid-template-columns:76px minmax(0,1fr) 104px; }
+.bp-rev + .bp-rev{ border-top:1px solid var(--line); }
+.bp-rev span{ padding:7px 10px; color:var(--ink-2); }
+.bp-rev span + span{ border-left:1px solid var(--line); }
+.bp-rev span:nth-child(2){ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bp-rev-h span{ font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-3); }
+
+.bp-tb{ border:1.5px solid var(--ink); }
+.bp-r{ display:grid; }
+.bp-r + .bp-r{ border-top:1px solid var(--ink-2); }
+.bp-r-head{ grid-template-columns:minmax(0,1fr) auto; }
+.bp-r-1{ grid-template-columns:1fr; }
+.bp-r-4{ grid-template-columns:repeat(4, minmax(0,1fr)); }
+.bp-c{ padding:9px 12px 10px; min-width:0; }
+.bp-c + .bp-c{ border-left:1px solid var(--ink-2); }
+.bp-name{ display:block; font-family:var(--sans); font-weight:700; font-size:20px; letter-spacing:-0.02em; margin-bottom:3px; }
+.bp-projc{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+.bp-proj{ width:64px; height:30px; }
+.bp-proj path, .bp-proj circle{ fill:none; stroke:var(--ink); stroke-width:1.2; }
+.bp-proj .bp-cl{ stroke-width:.7; stroke-dasharray:4 1.6 1 1.6; opacity:.8; }
+.bp-school .bp-v{ font-size:11px; color:var(--ink-2); }
+.bp-school .bp-k{ display:none; }
+
+@media (max-width: 900px){
+  .bp-sheet-in{ grid-template-columns:1fr; }
+}
+@media (max-width: 620px){
+  .bp-r-4{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .bp-r-4 .bp-c:nth-child(3){ border-left:0; }
+  .bp-r-4 .bp-c:nth-child(n+3){ border-top:1px solid var(--ink-2); }
+  .bp-v{ font-size:12px; }
+  .bp-rev{ grid-template-columns:66px minmax(0,1fr) 88px; font-size:10px; }
+  .bp-rev span{ padding:6px 7px; }
+}
+
+/* ---- the rest of the site, in drawing mode ---- */
+/* opening an image still shows the real thing, on white */
+html.bp .lb{
+  --page:#ffffff; --ink:#121212; --ink-2:#6b6b66; --ink-3:#a3a39d; --line:#e4e4de;
+  color-scheme:light;
+}
+html.bp .lb::backdrop{ background:#fff; }
+html.bp .cad-lines{ mix-blend-mode:normal; opacity:.5; }
+html.bp .cad-lines i{ background:var(--ink); }
+html.bp .cad-lines .cad-box{ background:none; box-shadow:inset 0 0 0 1px var(--ink); }
+html.bp .tee-ball{ fill:var(--page); }
+html.bp .tee-halo{ stroke:var(--page); }
+html.bp .tee-shadow{ fill:rgba(0,0,0,.25); }
+html.bp .xv-fb{ filter:grayscale(1) invert(1); mix-blend-mode:screen; }
+@media (prefers-reduced-motion: reduce){
+  html.bp img.bp-plot{ animation:none; }
+  html.bp-anim .bp-ln{ animation:none; stroke-dasharray:none; }
+}

@@ -17,6 +17,9 @@ Upload the CONTENTS of this folder to the repo root (not the folder itself).
   cad.js          SolidWorks-style crosshair cursor (mouse/trackpad only)
   tee.js          Project Glide card: press it to tee off
   trigger.js      wrench page: hold to pull the trigger (sound + shake)
+  blueprint.js    Blueprint mode: the nav switch that redraws the site as an
+                  engineering drawing (traced line work, border, balloons,
+                  title block, line-drawing 3D). Off by default; ?blueprint=1
   vercel.json     clean URLs (/watch instead of /watch.html)
   assets/         every image and the assembly video
                   (og-*.jpg are the 1200x630 link-preview images)
@@ -25,5 +28,6 @@ The pages are GENERATED. Do not hand-edit the HTML — edit build.py in the
 project root and re-run `python3 build.py`, or the next build will overwrite
 your changes. Copy and structure both live in that one file.
 
-Fonts load from Google Fonts (Space Grotesk + Space Mono). Nothing else is
-fetched from outside.
+Fonts load from Google Fonts (Space Grotesk + Space Mono). The only other
+outside request is Blueprint mode's title block reading the last three commits
+from the public GitHub API, and only while that mode is on.

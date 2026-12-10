@@ -76,7 +76,7 @@
       if (why && window.console) console.warn('[exploded view]', why);
     }
 
-    var gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    var gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
     if (!gl) { giveUp('no WebGL2'); return; }
 
     var reduce = window.matchMedia &&
@@ -157,6 +157,7 @@
     in vec3 vN; in vec3 vP; in vec2 vT; in vec4 vLP;
     uniform vec3 uEye, uColor, uLightDir;
     uniform float uMetal, uRough, uAlpha, uFade, uHasTex, uShadowOn, uTexel;
+    uniform float uLine, uId; uniform mat3 uVR;
     uniform sampler2D uTex;
     uniform sampler2DShadow uShadow;
     out vec4 frag;
@@ -210,6 +211,13 @@
     void main(){
       vec3 N = normalize(vN), V = normalize(uEye - vP);
       if(!gl_FrontFacing) N = -N;
+      // Blueprint mode: no shading at all. Each surface reports which way it
+      // faces and which part it belongs to; the line pass finds the edges.
+      if(uLine > 0.5){
+        vec3 vn = normalize(uVR * N);
+        frag = vec4(vn.xy * 0.5 + 0.5, uId, uAlpha * mix(0.08, 1.0, uFade));
+        return;
+      }
       vec3 base = uColor;
       if(uHasTex > 0.5) base *= texture(uTex, vT).rgb;
 
@@ -294,6 +302,35 @@
       frag = vec4(mix(vec3(1.0), c, a), 1.0);
     }`;
 
+    /* Blueprint mode's composite. A pixel is on a line where the model meets
+       the paper (coverage changes), where one part meets another (the part id
+       changes), or where a surface folds (the facing direction jumps). Faces
+       are filled with flat paper so the grid stops at the outline, the way a
+       hidden-line drawing hides what is behind a solid. */
+    var LINE_FS = `#version 300 es
+    precision highp float; in vec2 vUV; out vec4 frag;
+    uniform sampler2D uScene; uniform vec2 uPx; uniform vec3 uPaper, uInk;
+    const vec2 O[8] = vec2[8](vec2(1,0), vec2(-1,0), vec2(0,1), vec2(0,-1),
+                              vec2(1,1), vec2(-1,-1), vec2(1,-1), vec2(-1,1));
+    vec3 un(vec4 s){ return s.a > 0.02 ? s.rgb / s.a : vec3(0.5, 0.5, -1.0); }
+    void main(){
+      vec4 c = texture(uScene, vUV);
+      vec3 cu = un(c);
+      float e = 0.0;
+      for(int k = 0; k < 8; k++){
+        vec4 n = texture(uScene, vUV + O[k] * uPx);
+        vec3 nu = un(n);
+        float both = step(0.3, min(c.a, n.a));
+        float sil = smoothstep(0.16, 0.5, abs(c.a - n.a));
+        float part = both * step(0.01, abs(cu.b - nu.b));
+        float crease = both * smoothstep(0.12, 0.26, length(cu.rg - nu.rg));
+        e = max(e, max(sil, max(part, crease)));
+      }
+      float face = smoothstep(0.02, 0.35, c.a);
+      float a = max(face, e);
+      frag = vec4(mix(uPaper, uInk, e) * a, a);
+    }`;
+
     function compile(t, src) {
       var s = gl.createShader(t);
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -322,10 +359,15 @@
     var prog = link(VS, FS), dprog = link(DVS, DFS);
     var brProg = link(FSQ, BRIGHT_FS);
     var blProg = link(FSQ, BLUR_FS), cmProg = link(FSQ, COMP_FS);
+    var lnProg = link(FSQ, LINE_FS);
 
     var U = uni(prog, ['uProj', 'uView', 'uModel', 'uNrm', 'uEye', 'uColor',
       'uMetal', 'uRough', 'uAlpha', 'uFade', 'uHasTex', 'uTex', 'uShadow',
-      'uLightVP', 'uLightDir', 'uShadowOn', 'uTexel']);
+      'uLightVP', 'uLightDir', 'uShadowOn', 'uTexel', 'uLine', 'uId', 'uVR']);
+    var LN = uni(lnProg, ['uScene', 'uPx', 'uPaper', 'uInk']);
+    // must match --page and --ink under html.bp in styles.css
+    var BP_PAPER = [18 / 255, 64 / 255, 126 / 255], BP_INK = [243 / 255, 246 / 255, 252 / 255];
+    function lineMode() { return document.documentElement.classList.contains('bp'); }
     var D = uni(dprog, ['uLightVP', 'uModel']);
     var BR = uni(brProg, ['uSrc']);
     var BL = uni(blProg, ['uSrc', 'uDir']);
@@ -763,9 +805,10 @@
           gl.uniformMatrix3fv(U.uNrm, false, normalMat(m));
           gl.uniform1f(U.uFade, isGhost ? ghostFade : 1);
         }
-        parts[i].prims.forEach(function (q) {
+        parts[i].prims.forEach(function (q, qi) {
           if (depthOnly && q.alpha < 0.95) return;
           if (!depthOnly) {
+            gl.uniform1f(U.uId, ((i * 3 + qi) % 40 + 1) / 48);
             gl.uniform3fv(U.uColor, q.color);
             gl.uniform1f(U.uMetal, q.metal);
             gl.uniform1f(U.uRough, q.rough);
@@ -876,7 +919,12 @@
       gl.useProgram(prog);
       gl.uniformMatrix4fv(U.uProj, false,
         perspective(FOV, size[0] / size[1], bounds.r * 0.02, bounds.r * 120));
-      gl.uniformMatrix4fv(U.uView, false, lookAt(eye, tgt, [0, 1, 0]));
+      var VIEW = lookAt(eye, tgt, [0, 1, 0]);
+      var LINE = lineMode();
+      gl.uniformMatrix4fv(U.uView, false, VIEW);
+      gl.uniform1f(U.uLine, LINE ? 1 : 0);
+      gl.uniformMatrix3fv(U.uVR, false, new Float32Array([VIEW[0], VIEW[1], VIEW[2],
+        VIEW[4], VIEW[5], VIEW[6], VIEW[8], VIEW[9], VIEW[10]]));
       gl.uniform3fv(U.uEye, eye);
       gl.uniform3fv(U.uLightDir, LIGHT);
       gl.uniform1f(U.uShadowOn, shadowOK ? 1 : 0);
@@ -894,8 +942,21 @@
       gl.blitFramebuffer(0, 0, size[0], size[1], 0, 0, size[0], size[1],
         gl.COLOR_BUFFER_BIT, gl.LINEAR);
 
-      // ---- bloom ----
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      if (LINE) {
+        // ---- blueprint: edges only, no bloom ----
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, size[0], size[1]);
+        gl.useProgram(lnProg);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+        gl.uniform1i(LN.uScene, 0);
+        var lw = Math.max(1, Math.round((window.devicePixelRatio || 1) * 0.6));
+        gl.uniform2f(LN.uPx, lw / size[0], lw / size[1]);
+        gl.uniform3fv(LN.uPaper, BP_PAPER);
+        gl.uniform3fv(LN.uInk, BP_INK);
+        fsq();
+      } else {
+      // ---- bloom ----
       gl.viewport(0, 0, bW, bH);
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFB[0]);
       gl.useProgram(brProg);
@@ -922,6 +983,7 @@
       gl.uniform1i(CM.uBloom, 1);
       gl.uniform1f(CM.uTime, (performance.now() - t0) * 0.001);
       fsq();
+      }
 
       if (label) {
         var on = focus >= 0 && hold > 0.15;
@@ -938,6 +1000,8 @@
     }
 
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+    // blueprint mode switched: redraw in the other style straight away
+    document.addEventListener('bp:change', function () { kick(); });
 
     function onScroll() {
       var r = track.getBoundingClientRect();
